@@ -498,9 +498,12 @@ function mountVaultGraph(root, data, deps) {
   }
 
   // Group colour, tinted by subfolder when the folders are what we are looking at.
+  // An unlinked note is in the `(unlinked)` GROUP, whatever folder it sits in, so it
+  // takes that group's colour -- the one its legend swatch shows -- not its folder's
+  // tint. (Only visible on a vault that has orphans; this one had none.)
   function nodeColor(id) {
-    var a = graph.getNodeAttributes(id);
-    if (state.dim !== "folder") return colorOf(groupOf(id));
+    var a = graph.getNodeAttributes(id), g = groupOf(id);
+    if (state.dim !== "folder" || g === UNLINKED) return colorOf(g);
     return subShade[a.folder + "/" + (a.sub || "")] || colorOf(a.folder);
   }
 
