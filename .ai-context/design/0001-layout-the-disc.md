@@ -142,3 +142,20 @@ Two properties worth knowing, because they're what make the disc readable:
   flooring them in one band spent 48 degrees (13% of the circle) on 26 notes (6% of
   the vault). The inner band needs exactly one row here: 26 notes against a
   circumference of 28.
+
+## Free camera (opt-in)
+
+The disc stays centred by default: panning is off and the centre lock snaps the camera
+back to (0.5, 0.5) on every update, so a wheel zoom lands on the hub. That is the right
+default for a 450-note vault and the wrong only choice at 10,000 notes, where the rim is
+unreachable under zoom. The **pan** toggle in the View block flips `state.freeCamera`:
+`enableCameraPanning` is set at runtime, the lock keeps only the angle, and **Fit**
+recentres either way. Switching it off flies home first and hands the setting back in
+the flight's callback: sigma's camera drops x and y from every `setState` and `animate`
+while panning is disabled, so in the other order the ratio resets and the disc stays
+where it was dragged (measured: off after a drag to 0.62/0.41 left it at 0.62/0.41/1.08). Like the curve switch it is a preference, not a filter, and Refresh
+does not reset it. A `+` / `-` / `fit` cluster sits bottom-right of the canvas in both
+modes (sigma `animatedZoom` / `animatedUnzoom` / `fit()`); the detail panel is capped
+160px above the canvas bottom so the cluster keeps its corner instead of moving out of
+the panel's way -- controls that relocate are a moving target. Node dragging is
+deliberately absent: positions are the lattice the layout guarantees.

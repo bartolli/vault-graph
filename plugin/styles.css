@@ -29,3 +29,11 @@
   height: 100%;
   min-height: 0;
 }
+
+/* Obsidian floats its status bar over the bottom-right corner of every pane -- the corner
+ * the page keeps its camera controls in. Raise that corner by the bar's height (about 30px
+ * in the default theme) so `fit` is never under it; the page's detail-panel cap follows the
+ * same variable, so the panel still clears the cluster by the same margin. */
+.vault-graph-view > .vault-graph {
+  --controls-inset: 44px;
+}

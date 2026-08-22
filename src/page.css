@@ -392,12 +392,26 @@
   .vault-graph #vg-tip .t { font-weight: 600; margin-bottom: 3px; }
   .vault-graph #vg-tip .m { color: var(--text-2); font-size: 11px; }
 
+  /* Camera controls, bottom-right of the canvas. A stable corner: the detail panel is
+     capped above it rather than the controls moving out of its way. --controls-inset is
+     the corner's distance from the canvas bottom; a host that floats its own chrome over
+     that corner (Obsidian's status bar) raises it, and the panel's cap follows. */
+  .vault-graph { --controls-inset: 12px; }
+  .vault-graph #vg-zoomctl { position: absolute; right: 12px; bottom: var(--controls-inset); z-index: 7;
+    display: flex; flex-direction: column; gap: 4px; }
+  .vault-graph #vg-zoomctl button { font: inherit; font-size: 13px; width: 30px; height: 30px; padding: 0;
+    cursor: pointer; background: var(--surface-2); color: var(--text-2);
+    border: 1px solid var(--border); border-radius: 6px; }
+  .vault-graph #vg-zoomctl button:hover { color: var(--text-1); border-color: var(--border-strong); }
+  .vault-graph #vg-zfit { font-size: 10px; }
+
   /* node detail card */
   .vault-graph #vg-detail {
     position: absolute; right: 12px; top: 12px; width: 278px; z-index: 6;
     background: var(--surface-2); border: 1px solid var(--border);
     border-radius: 9px; padding: 12px; display: block;
-    box-shadow: 0 8px 28px rgba(0,0,0,.16); max-height: calc(100% - 24px); overflow-y: auto;
+    /* Border-box cap: 12px top inset + 38px clear + the 98px camera cluster + its inset. */
+    box-shadow: 0 8px 28px rgba(0,0,0,.16); max-height: calc(100% - 148px - var(--controls-inset)); overflow-y: auto;
   }
   .vault-graph #vg-detail h2 { font-size: 13px; margin: 0 22px 6px 0; line-height: 1.3; }
   .vault-graph #vg-detail .meta { font-size: 11px; color: var(--text-2); margin-bottom: 9px; }

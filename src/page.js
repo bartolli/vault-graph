@@ -188,6 +188,10 @@ function mountVaultGraph(root, data, deps) {
     // control: these two are fixed, and the code paths for false are kept only
     // because flipping either here is still the way to compare the two renderings.
     curveEdges: true,
+    // Free camera: drag to pan, zoom toward the pointer. Off by default -- the disc is
+    // the whole point of this view and stays centred -- and, like curveEdges, not reset
+    // by Refresh: it changes how you look, not what you see.
+    freeCamera: false,
     // Logo colouring: true = the inner band's palette in the middle, fading out into
     // the outer's. false = the outer ring's palette across the whole mark.
     logoTwoRing: true
@@ -2780,7 +2784,7 @@ function mountVaultGraph(root, data, deps) {
       // holding the camera there keeps the ring centred in the stage whatever is
       // filtered. Zoom still moves the camera toward the pointer, so it is pulled
       // back on every camera update -- see the centre lock below.
-      enableCameraPanning: false,
+      enableCameraPanning: false,   // flipped at runtime by the pan toggle
       enableCameraRotation: false,
       enableCameraZooming: true,
       defaultEdgeType: "line",
@@ -2859,11 +2863,16 @@ function mountVaultGraph(root, data, deps) {
 
     // Centre lock: zooming with the wheel recentres toward the pointer, which
     // would slide the disc off-centre over time. Ratio changes are kept, x and y
-    // are not.
+    // are not -- unless the camera is free, when only the angle stays locked.
     (function () {
       var cam = renderer.getCamera(), fixing = false;
       cam.on("updated", function (st) {
         if (fixing) return;
+        if (state.freeCamera) {
+          if (Math.abs(st.angle) < 1e-9) return;
+          fixing = true; cam.setState({ x: st.x, y: st.y, ratio: st.ratio, angle: 0 }); fixing = false;
+          return;
+        }
         if (Math.abs(st.x - 0.5) < 1e-9 && Math.abs(st.y - 0.5) < 1e-9) return;
         fixing = true;
         cam.setState({ x: 0.5, y: 0.5, ratio: st.ratio, angle: 0 });
@@ -3607,6 +3616,25 @@ function mountVaultGraph(root, data, deps) {
       playTimeline();
     };
     $("fit").onclick = fit;
+    $("zfit").onclick = fit;
+    $("zin").onclick = function () { renderer.getCamera().animatedZoom({ duration: 200 }); };
+    $("zout").onclick = function () { renderer.getCamera().animatedUnzoom({ duration: 200 }); };
+    $("pan").onclick = function () {
+      var on = $("pan").getAttribute("aria-pressed") !== "true";
+      $("pan").setAttribute("aria-pressed", on ? "true" : "false");
+      if (on) { state.freeCamera = true; renderer.setSetting("enableCameraPanning", true); return; }
+      // Off: fly home FIRST, then re-engage the lock and hand the setting back. Sigma's
+      // camera drops x and y from every setState and animate while panning is disabled,
+      // so in the other order fit() resets the ratio and leaves the disc where it was
+      // dragged. The callback also runs when the flight is cut short by another
+      // animation, hence the snap to centre before the lock goes on.
+      fit(function () {
+        if ($("pan").getAttribute("aria-pressed") === "true") return;   // switched back on mid-flight
+        renderer.getCamera().setState({ x: 0.5, y: 0.5, angle: 0 });
+        state.freeCamera = false;
+        renderer.setSetting("enableCameraPanning", false);
+      });
+    };
     $("png").onclick = savePng;
     // No theme toggle: the page is dark, always. `<html data-theme="dark">` is set in
     // the markup, which outranks both the bare :root tokens and the
@@ -3622,8 +3650,9 @@ function mountVaultGraph(root, data, deps) {
   // clear of the edge.
   // Fit is now purely a zoom reset: the centre never moves, so this only has to
   // put the ratio back.
-  function fit() {
-    renderer.getCamera().animate({ x: 0.5, y: 0.5, ratio: 1.08, angle: 0 }, { duration: 380 });
+  function fit(done) {
+    renderer.getCamera().animate({ x: 0.5, y: 0.5, ratio: 1.08, angle: 0 }, { duration: 380 },
+                                 typeof done === "function" ? done : undefined);
   }
 
   function savePng() {

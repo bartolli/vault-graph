@@ -37,6 +37,7 @@
       <div class="tools">
         <button id="vg-refresh" title="Re-read the file from disk and reset all filters. Re-reads this file from disk and clears every filter. To pick up notes written since it was built, run refresh-graph.ps1 (or build-graph.mjs) first.">Refresh</button>
         <button id="vg-fit">Fit</button>
+        <button id="vg-pan" class="btn" aria-pressed="false" title="Free camera: drag to pan and zoom toward the pointer. Off, the disc stays centred and zoom stays on the hub. Fit recentres either way.">pan</button>
         <button id="vg-png">Save PNG</button>
       </div>
     </div>
@@ -72,6 +73,13 @@
       <div id="vg-graph"></div>
       <div id="vg-tip" hidden></div>
       <div id="vg-detail" hidden></div>
+      <!-- Camera controls. Drag pans (with the pan toggle), the wheel zooms; these are
+           the keyboard-free way, and the only way on a trackpad without a wheel. -->
+      <div id="vg-zoomctl" aria-label="Camera">
+        <button id="vg-zin" title="Zoom in">+</button>
+        <button id="vg-zout" title="Zoom out">&minus;</button>
+        <button id="vg-zfit" title="Fit the whole disc, centred">fit</button>
+      </div>
     </div>
 
     <div id="vg-busy">Laying out graph...</div>
