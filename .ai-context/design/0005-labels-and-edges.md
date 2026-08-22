@@ -74,3 +74,36 @@ namespace object, not off the Sigma class.** The bundle sets `Sigma.Sigma` and
 init `setTimeout`, which presents as a page stuck forever on "Laying out graph..."
 with an empty console. The existing warning in this note about `Sigma.rendering` vs
 `Sigma` meant the namespace; this is the same trap one level down.
+
+## The focus web sits above the dim notes
+
+Sigma paints every edge on its bottom layer and every node above that, so the edges lit
+by a hover or a click ran **under** the notes they crossed, and each dim disc cut a grey
+gap out of a blue line. The hovers canvas sits above the nodes layer -- so `drawFocusWeb`
+strokes every edge with both ends in the focus set there once more (the
+neighbour-to-neighbour ones included -- the reducer lights those too; the curve program's
+own geometry: control point = chord midpoint + curvature x chord normal; thickness
+`max(minEdgeThickness, scaleSize(size))`), then re-draws the focus neighbours' discs over
+the web on the same canvas, and `drawHover` paints the label pill last. Stacking becomes
+dim notes < web < lit notes < pill. Not by marking the neighbours `highlighted`: that lifts
+them onto `hoverNodes`, which is above the pill as well, and in the plugin the lit discs
+covered the focus note's name. Halo-typed notes are left as they are (their ring would be
+flattened), so a highlighted neighbour stays under the web. Alpha follows the hover ramp,
+so the web arrives with the dim rather than popping in over it.
+
+Measured on both synthetic vault shapes (`scripts/make-test-vault.mjs --notes 700` and
+`--notes 10000`) with the best-connected note selected, sampling every lit curve at 1%
+steps and keeping the samples that fall geometrically inside a non-focus disc. 700 notes,
+an 83-link hub, 200 lit edges, 1,306 samples inside dim discs: **before 141 read blue and
+1,118 read `--dim`; after 1,306 blue, 0 dim.** 10,000 notes, a 313-link hub, 467 lit
+edges, 18,660 inside dim discs: **before 1,814 blue and 13,221 dim; after 16,619 blue,
+0 dim**, the remaining 2,041 under the focus note's own label pill or a lit neighbour's
+disc, both of which sit above the web on purpose. `__vg.checkFocusWeb()` in the console does exactly that -- composite
+`renderer.getCanvases()` onto a 2D canvas, sample the curves inside every non-focus
+`scaleSize(size)` radius and report `{ blueAtGaps, dimAtGaps, underLabel, otherAtGaps,
+webOK }`. Two details of the sampling are load-bearing: the web is 1.7px wide and sampled
+at one device pixel, so a sample looks one pixel around before calling a miss; and a
+sample the hovers canvas itself has painted opaque and not blue is under the pill or a
+lit disc, told apart by that alpha rather than by colour (the dark pill background is within
+colour distance of `--dim`, and the first cut of this check miscounted 470 pill pixels
+as gaps at 10,000 notes).
