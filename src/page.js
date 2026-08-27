@@ -7550,7 +7550,76 @@ function mountVaultGraph(root, data, deps) {
 
   /* ------------------------------------------------------- detail panel */
 
+  // Hop history for the linked-notes list. Clicking a linked note walks the graph and
+  // quickly loses the starting point, so hops -- and only hops -- accumulate a trail,
+  // rendered as a back arrow plus crumbs at the top of the card. A fresh selection
+  // (disc click, search hit) starts a new trail; closing the card ends it.
+  var navTrail = [], navHop = false;
+  function goTo(id) {
+    if (state.selected && state.selected !== id) {
+      navTrail.push(state.selected);
+      if (navTrail.length > 30) navTrail.shift();
+    }
+    navHop = true;
+    select(id); centerOn(id);
+  }
+  // i indexes navTrail; the target and everything after it leave the trail, so backing
+  // up twice does not re-collect the place just left.
+  function navBackTo(i) {
+    var id = navTrail[i];
+    navTrail.length = i;
+    if (!graph.hasNode(id)) { select(null); return; }
+    navHop = true;
+    select(id); centerOn(id);
+  }
+
+  // Keyboard bindings. Alt+ArrowLeft and Backspace step back along the hop trail --
+  // both preventDefault when they act, because the browser answers them with history
+  // navigation, and on a file:// page that is leaving the graph. Escape walks down the
+  // stack: blur the input being typed in, else close the settings panel, else the
+  // detail card (the context menu's own capture listener already owns Escape while it
+  // is open). "/" focuses search. Guards: keys inside inputs belong to the input, and
+  // with two mounts in one document only the focused one acts. The listener unbinds
+  // itself once its mount is disconnected: a plugin view unmounts and remounts the
+  // page, and a document listener that outlived its mount would stack one stale
+  // handler per remount, each double-driving the trail.
+  if (DOC && typeof DOC.addEventListener === "function") {
+    var navKey = function (ev) {
+      if (!ROOT.isConnected) { DOC.removeEventListener("keydown", navKey); return; }
+      var ae = DOC.activeElement;
+      if (ae && ae !== DOC.body && !ROOT.contains(ae)) return;
+      var t = ev.target;
+      var typing = t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" ||
+                         t.tagName === "SELECT" || t.isContentEditable);
+      if (typing) {
+        if (ev.key === "Escape" && t.blur) t.blur();
+        return;
+      }
+      var ctx = $("ctxmenu");
+      if (ctx && !ctx.hidden) return;
+      if (ev.key === "Escape") {
+        var sp = $("settings"), gear = $("gear");
+        if (sp && !sp.hidden && gear && !gear.hidden) { gear.click(); ev.preventDefault(); return; }
+        if (state.selected) { select(null); ev.preventDefault(); }
+        return;
+      }
+      if ((ev.key === "ArrowLeft" && ev.altKey) ||
+          (ev.key === "Backspace" && !ev.altKey && !ev.ctrlKey && !ev.metaKey)) {
+        if (navTrail.length) { navBackTo(navTrail.length - 1); ev.preventDefault(); }
+        return;
+      }
+      if (ev.key === "/" && !ev.ctrlKey && !ev.metaKey && !ev.altKey) {
+        var qq = $("q");
+        if (qq) { qq.focus(); ev.preventDefault(); }
+      }
+    };
+    DOC.addEventListener("keydown", navKey);
+  }
+
   function select(id) {
+    // A hop (goTo) keeps the trail; any other selection change starts a new one.
+    if (!navHop && (!id || id !== state.selected)) navTrail.length = 0;
+    navHop = false;
     state.selected = id;
     syncLazyEdges();
     var d = $("detail");
@@ -7563,7 +7632,23 @@ function mountVaultGraph(root, data, deps) {
     var vault = encodeURIComponent(DATA.vault);
     var file = encodeURIComponent(a.path.replace(/\.md$/, ""));
 
+    // The hop trail (see goTo above). First crumb, ellipsis, last two when long.
+    var crumbs = "";
+    if (navTrail.length) {
+      var crumbBtn = function (i) {
+        var lb = graph.hasNode(navTrail[i]) ? graph.getNodeAttribute(navTrail[i], "label") : "?";
+        return '<button class="crumb" data-tr="' + i + '" title="Back to ' + esc(lb) + '">' + esc(lb) + '</button>';
+      };
+      var parts = [];
+      if (navTrail.length <= 3) { for (var ti = 0; ti < navTrail.length; ti++) parts.push(crumbBtn(ti)); }
+      else parts.push(crumbBtn(0), '<span class="dots">&hellip;</span>',
+                      crumbBtn(navTrail.length - 2), crumbBtn(navTrail.length - 1));
+      crumbs = '<div class="crumbs"><button class="nvb" data-tr="' + (navTrail.length - 1) +
+        '" title="Back (Alt+Left or Backspace)">&#8592;</button>' + parts.join('<span class="sep">&rsaquo;</span>') + '</div>';
+    }
+
     var h = '<button class="x" title="Close">&times;</button>' +
+      crumbs +
       '<h2>' + esc(a.label) + '</h2>' +
       '<div class="meta">' +
         '<span><b style="color:' + colorOf(groupOf(id)) + '">&#9632;</b> ' + esc(groupOf(id)) + '</span>' +
@@ -7604,7 +7689,10 @@ function mountVaultGraph(root, data, deps) {
     // the toggle -- togglePin itself already re-lays-out the ring and repaints the mark.
     d.querySelector(".pin").onclick = function () { togglePin(id); select(id); };
     Array.prototype.forEach.call(d.querySelectorAll("[data-go]"), function (b) {
-      b.onclick = function () { select(b.getAttribute("data-go")); centerOn(b.getAttribute("data-go")); };
+      b.onclick = function () { goTo(b.getAttribute("data-go")); };
+    });
+    Array.prototype.forEach.call(d.querySelectorAll("[data-tr]"), function (b) {
+      b.onclick = function () { navBackTo(+b.getAttribute("data-tr")); };
     });
     renderer.refresh();
   }
