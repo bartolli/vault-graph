@@ -6335,8 +6335,11 @@ function mountVaultGraph(root, data, deps) {
   // How far the hover treatment should be applied for this frame. A CLICK selection has
   // no tween and must not be animated by whatever the pointer is doing, so it is always
   // fully applied; only a hover ramps.
+  // Pinned at 1 while the hovered note is the selected one: selection holds the focus
+  // treatment at full, so the leave-tween must not ramp it. Measured on the selected
+  // note's lit ring across a mouse-out: 51 -> 0 -> 51; steady with the pin.
   function hoverAmount() {
-    return state.hovered ? hoverT : 1;
+    return state.hovered && state.hovered !== state.selected ? hoverT : 1;
   }
 
   function hoverTo(aim) {
