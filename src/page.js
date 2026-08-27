@@ -464,6 +464,13 @@ function mountVaultGraph(root, data, deps) {
   var adj = Object.create(null);
   var EDGE_TOTAL = 0;
   var edgeAttrsOf = function (w) { return { weight: w, size: Math.min(1.6, 0.35 + w * 0.25) }; };
+  // Edge strokes are clamped in pixels. Under the identity zoomToSizeRatioFunction a
+  // weight-1.6 link draws 8px at 5x zoom and 16px at 10x, and a hub fan merges into a
+  // ribbon wider than its notes. The edge reducer clamps size to EDGE_MAX_PX * ratio,
+  // so the drawn stroke (size / ratio) never passes 4px. Dots keep the identity law --
+  // measureSizeScale documents why a pixel cap on dots is wrong.
+  var EDGE_MAX_PX = 4;
+  var edgeCapBinds = function (ratio) { return ratio < 1.6 / EDGE_MAX_PX; };
   var EDGE_SHOWN = 0;
   var lazyEdges = false;   // true when the resting web is partial; probes read this
   (function () {
@@ -7408,6 +7415,9 @@ function mountVaultGraph(root, data, deps) {
                                      graph.getNodeAttributes(x[1]));
         }
         r.color = THEME.edge;
+        // Pixel clamp (EDGE_MAX_PX above); re-applied where the focus branch lifts r.size.
+        var edgeCap = EDGE_MAX_PX * ((renderer && renderer.getCamera().getState().ratio) || 1);
+        if ((r.size || 1) > edgeCap) r.size = edgeCap;
         var focus = focusSet();
         if (state.query) { r.color = THEME.dim; return r; }
         if (focus) {
@@ -7416,7 +7426,7 @@ function mountVaultGraph(root, data, deps) {
           var ht = hoverAmount(), base = a.size || 1;
           if (focus[x[0]] && focus[x[1]]) {
             r.color = mixHex(THEME.edge, THEME.edgeHi, ht);
-            r.size = base + (1.4 - base) * ht;
+            r.size = Math.min(base + (1.4 - base) * ht, edgeCap);
             r.zIndex = 2;
           } else {
             r.color = mixHex(THEME.edge, THEME.dim, ht);
@@ -7435,7 +7445,21 @@ function mountVaultGraph(root, data, deps) {
     // re-placed and the row pitch re-measured whatever moved the camera.
     (function () {
       var cam = renderer.getCamera();
-      cam.on("updated", function () { placeLogo(); refreshSizeScale(); });
+      // The edge clamp reads the camera ratio inside the reducer, and reducers re-run
+      // only on refresh -- so schedule one, rAF-throttled, while the clamp can bind
+      // (ratio < 1.6 / EDGE_MAX_PX). Resting zoom levels pay nothing.
+      var edgeCapWas = false, edgeCapRaf = 0;
+      cam.on("updated", function (st) {
+        placeLogo(); refreshSizeScale();
+        var binds = edgeCapBinds(st.ratio);
+        if ((binds || edgeCapWas) && !edgeCapRaf) {
+          edgeCapRaf = WIN.requestAnimationFrame(function () {
+            edgeCapRaf = 0;
+            renderer.refresh({ skipIndexation: true });
+          });
+        }
+        edgeCapWas = binds;
+      });
     })();
 
     // A window resize changes the disc's pixel radius without touching the camera,
